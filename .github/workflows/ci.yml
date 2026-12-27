@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The default heap is too small for the Android plugin
+      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx3g
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Keep the Glyph SDK inside the glyph package
+        run: |
+          if git grep -n 'com\.nothing\.ketchum' -- '*.kt' ':!app/src/main/kotlin/com/glyphmetronome/glyph/'; then
+            echo '::error::Only the glyph package may use the Glyph SDK'
+            exit 1
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Run tests and lint
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --continue
+
+      - name: Build the debug APK
+        run: ./gradlew :app:assembleDebug
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload the reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: app/build/reports/
+          retention-days: 14
