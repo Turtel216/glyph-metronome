@@ -1,4 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Glyph Metronome</string>
+    <string name="model">Model: %1$s</string>
+    <string name="lights">Lights: %1$s</string>
+    <string name="start">Start light test</string>
+    <string name="stop">Stop</string>
+    <string name="call_times">Light calls: %1$d\nMedian: %2$s\nSlowest 5%% from: %3$s\nSlowest: %4$s</string>
+
+    <string name="status_connecting">connecting</string>
+    <string name="status_ready">ready</string>
+    <string name="status_wrong_device">this is not a Phone (4b)</string>
+    <string name="status_timed_out">the light service did not answer, reopen the app to retry</string>
+    <string name="status_rejected">the light service refused this app</string>
+    <string name="status_failed">the connection was lost, reopen the app to retry</string>
+
+    <string name="phase_get_ready">Get ready</string>
+    <string name="phase_order">1. Top to bottom</string>
+    <string name="phase_accent">2. Bright first beat</string>
+    <string name="phase_compare">3. Side by side</string>
+    <string name="phase_ramp">4. Dark to bright</string>
+    <string name="phase_fast">5. Fast</string>
+
 </resources>
