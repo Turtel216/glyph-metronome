@@ -7,3 +7,9 @@ captures/
 *.iml
 *.apk
 .DS_Store
+
+# Only the shared debug key belongs in the repository
+*.jks
+*.keystore
+!/keystore/debug.keystore
+

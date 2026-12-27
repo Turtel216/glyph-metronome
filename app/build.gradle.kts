@@ -6,17 +6,38 @@ plugins {
 android {
     namespace = "com.glyphmetronome"
     compileSdk {
-        version = release(libs.versions.compileSdk.get().toInt()) {
-            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
-        }
+        version =
+            release(
+                libs.versions.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel =
+                    libs.versions.compileSdkMinor
+                        .get()
+                        .toInt()
+            }
     }
 
     defaultConfig {
         applicationId = "com.glyphmetronome"
-        minSdk = libs.versions.minSdk.get().toInt()
-        targetSdk = libs.versions.targetSdk.get().toInt()
+        minSdk =
+            libs.versions.minSdk
+                .get()
+                .toInt()
+        targetSdk =
+            libs.versions.targetSdk
+                .get()
+                .toInt()
         versionCode = 1
         versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        // One key for every machine, so each build can replace the last one on the phone.
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/debug.keystore")
+        }
     }
 
     compileOptions {

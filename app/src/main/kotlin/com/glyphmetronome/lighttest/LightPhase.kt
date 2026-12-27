@@ -6,7 +6,10 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** One brightness level per light, held for a while. */
-data class LightFrame(val levels: List<Int>, val duration: Duration)
+data class LightFrame(
+    val levels: List<Int>,
+    val duration: Duration,
+)
 
 private const val FULL = 4000
 private const val DIM = 1500
@@ -17,7 +20,9 @@ private val OFF = List(LIGHT_COUNT) { 0 }
 private val FLASH = 120.milliseconds
 
 /** The parts of the light test, in the order they are shown. */
-enum class LightPhase(val frames: List<LightFrame>) {
+enum class LightPhase(
+    val frames: List<LightFrame>,
+) {
     /** Time to turn the phone over. */
     GetReady(listOf(dark(3.seconds))),
 
@@ -48,10 +53,20 @@ private fun beats(interval: Duration): List<LightFrame> =
         flash(only(light, if (light == 0) FULL else DIM), on = FLASH, off = interval - FLASH)
     }
 
-private fun flash(levels: List<Int>, on: Duration, off: Duration) = listOf(LightFrame(levels, on), dark(off))
+private fun flash(
+    levels: List<Int>,
+    on: Duration,
+    off: Duration,
+) = listOf(LightFrame(levels, on), dark(off))
 
 private fun dark(duration: Duration) = LightFrame(OFF, duration)
 
-private fun only(light: Int, level: Int) = LIGHTS.map { if (it == light) level else 0 }
+private fun only(
+    light: Int,
+    level: Int,
+) = LIGHTS.map { if (it == light) level else 0 }
 
-private fun repeated(times: Int, block: () -> List<LightFrame>) = List(times) { block() }.flatten()
+private fun repeated(
+    times: Int,
+    block: () -> List<LightFrame>,
+) = List(times) { block() }.flatten()
