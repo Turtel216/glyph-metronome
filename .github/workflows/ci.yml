@@ -42,7 +42,7 @@ jobs:
           cache-provider: basic
 
       - name: Run tests and lint
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --continue
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:lintDebug --continue
 
       - name: Build the debug APK
         run: ./gradlew :app:assembleDebug
@@ -60,5 +60,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: reports
-          path: app/build/reports/
+          path: |
+            app/build/reports/
+            core/build/reports/
           retention-days: 14
