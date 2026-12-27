@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "glyph-metronome"
 
 include(":app")
+include(":core")
