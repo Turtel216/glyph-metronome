@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.glyphmetronome.R
 import com.glyphmetronome.glyph.GlyphStatus
-import com.glyphmetronome.glyph.GlyphStatus.Reason
 import com.glyphmetronome.glyph.CallTimes
 import com.glyphmetronome.lighttest.LightPhase
 import com.glyphmetronome.lighttest.LightTestState
@@ -71,19 +70,6 @@ private fun CallTimes.label() = stringResource(
 )
 
 private fun Duration.inMilliseconds() = toString(DurationUnit.MILLISECONDS, decimals = 2)
-
-@get:StringRes
-private val GlyphStatus.label: Int
-    get() = when (this) {
-        GlyphStatus.Connecting -> R.string.status_connecting
-        GlyphStatus.Ready -> R.string.status_ready
-        is GlyphStatus.Unavailable -> when (reason) {
-            Reason.WrongDevice -> R.string.status_wrong_device
-            Reason.TimedOut -> R.string.status_timed_out
-            Reason.Rejected -> R.string.status_rejected
-            Reason.Failed -> R.string.status_failed
-        }
-    }
 
 @get:StringRes
 private val LightPhase.label: Int

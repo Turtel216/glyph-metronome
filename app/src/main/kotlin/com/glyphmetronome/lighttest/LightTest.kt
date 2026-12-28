@@ -38,7 +38,11 @@ class LightTest(
     val state: StateFlow<LightTestState> = _state.asStateFlow()
 
     fun toggle() {
-        if (job?.isActive == true) job?.cancel() else start()
+        if (job?.isActive == true) cancel() else start()
+    }
+
+    fun cancel() {
+        job?.cancel()
     }
 
     /** Returns once the lights are off. */

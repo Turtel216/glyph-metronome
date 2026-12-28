@@ -6,6 +6,10 @@
     <string name="start">Start</string>
     <string name="stop">Stop</string>
     <string name="underruns">Underruns in the first second: %1$d\nUnderruns after that: %2$d</string>
+    <string name="light_offset">Light offset: %1$d ms</string>
+    <string name="lights_earlier">Earlier</string>
+    <string name="lights_later">Later</string>
+
     <string name="open_light_test">Light test</string>
 
     <string name="model">Model: %1$s</string>

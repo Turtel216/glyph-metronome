@@ -12,13 +12,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.glyphmetronome.audio.MetronomeController
 import com.glyphmetronome.di.AppContainer
 import com.glyphmetronome.ui.LightTestScreen
 import com.glyphmetronome.ui.MetronomeScreen
 import com.glyphmetronome.ui.MetronomeTheme
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -29,10 +29,14 @@ class MainActivity : ComponentActivity() {
 
             MetronomeTheme {
                 if (showLightTest) {
-                    BackHandler { showLightTest = false }
+                    BackHandler {
+                        // Only one of them can use the lights at a time.
+                        container.lightTest.cancel()
+                        showLightTest = false
+                    }
                     LightTest(container)
                 } else {
-                    Metronome(container.metronome, onOpenLightTest = { showLightTest = true })
+                    Metronome(container, onOpenLightTest = { showLightTest = true })
                 }
             }
         }
@@ -40,17 +44,24 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Metronome(controller: MetronomeController, onOpenLightTest: () -> Unit) {
+private fun Metronome(container: AppContainer, onOpenLightTest: () -> Unit) {
+    val controller = container.metronome
     val tempo by controller.tempo.collectAsStateWithLifecycle()
     val isPlaying by controller.isPlaying.collectAsStateWithLifecycle()
     val underruns by controller.underruns.collectAsStateWithLifecycle()
+    val lightOffset by controller.lightOffset.collectAsStateWithLifecycle()
+    val glyphStatus by container.glyphDriver.status.collectAsStateWithLifecycle()
 
     MetronomeScreen(
         tempo = tempo,
         isPlaying = isPlaying,
         underruns = underruns,
+        glyphStatus = glyphStatus,
+        lightOffset = lightOffset,
         onStart = controller::start,
         onStop = controller::stop,
+        onTempoChange = controller::setTempo,
+        onLightOffsetChange = controller::setLightOffset,
         onOpenLightTest = onOpenLightTest,
     )
 }
@@ -67,4 +78,3 @@ private fun LightTest(container: AppContainer) {
         onToggle = container.lightTest::toggle,
     )
 }
-
