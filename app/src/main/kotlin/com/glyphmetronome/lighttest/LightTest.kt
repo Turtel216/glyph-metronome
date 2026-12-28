@@ -1,8 +1,10 @@
 package com.glyphmetronome.lighttest
 
+import com.glyphmetronome.glyph.CallTimes
 import com.glyphmetronome.glyph.GlyphDriver
 import com.glyphmetronome.glyph.GlyphStatus
 import com.glyphmetronome.glyph.LIGHT_COUNT
+import com.glyphmetronome.glyph.toCallTimes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

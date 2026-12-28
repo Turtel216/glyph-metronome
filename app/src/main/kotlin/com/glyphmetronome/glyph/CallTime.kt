@@ -1,4 +1,4 @@
-package com.glyphmetronome.lighttest
+package com.glyphmetronome.glyph
 
 import kotlin.math.ceil
 import kotlin.time.Duration

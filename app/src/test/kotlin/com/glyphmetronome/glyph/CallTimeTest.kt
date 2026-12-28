@@ -1,4 +1,4 @@
-package com.glyphmetronome.lighttest
+package com.glyphmetronome.glyph
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

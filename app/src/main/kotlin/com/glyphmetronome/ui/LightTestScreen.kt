@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.glyphmetronome.R
 import com.glyphmetronome.glyph.GlyphStatus
 import com.glyphmetronome.glyph.GlyphStatus.Reason
-import com.glyphmetronome.lighttest.CallTimes
+import com.glyphmetronome.glyph.CallTimes
 import com.glyphmetronome.lighttest.LightPhase
 import com.glyphmetronome.lighttest.LightTestState
 import kotlin.time.Duration
