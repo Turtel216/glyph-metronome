@@ -33,5 +33,6 @@ class BeatClock(
     }
 
     /** The time on the same clock as the updates, or null when there has been no update yet. */
-    fun nanoTimeOf(frame: Long): Long? = latest?.let { it.nanoTime + (frame - it.frame) * NANOS_PER_SECOND / sampleRate }
+    fun nanoTimeOf(frame: Long): Long? =
+        latest?.let { it.nanoTime + (frame - it.frame) * NANOS_PER_SECOND / sampleRate }
 }
