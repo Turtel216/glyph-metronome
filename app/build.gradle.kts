@@ -51,6 +51,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core"))
     implementation(files("libs/glyph-matrix-sdk-${libs.versions.glyphSdk.get()}.aar"))
 
     implementation(platform(libs.androidx.compose.bom))
