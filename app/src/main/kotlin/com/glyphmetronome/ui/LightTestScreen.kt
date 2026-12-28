@@ -50,7 +50,7 @@ fun LightTestScreen(
             Text(stringResource(R.string.model, model))
             Text(stringResource(R.string.lights, stringResource(status.label)))
             Button(onClick = onToggle, enabled = isRunning || status == GlyphStatus.Ready) {
-                Text(stringResource(if (isRunning) R.string.stop else R.string.start))
+                Text(stringResource(if (isRunning) R.string.stop else R.string.start_light_test))
             }
             state.phase?.let { phase ->
                 Text(stringResource(phase.label), style = MaterialTheme.typography.headlineSmall)

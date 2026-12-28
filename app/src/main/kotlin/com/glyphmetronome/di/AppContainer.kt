@@ -3,6 +3,8 @@ package com.glyphmetronome.di
 import android.content.Context
 import android.util.Log
 import com.glyphmetronome.LOG_TAG
+import com.glyphmetronome.audio.AudioTrackClickPlayer
+import com.glyphmetronome.audio.MetronomeController
 import com.glyphmetronome.glyph.GlyphDriver
 import com.glyphmetronome.glyph.NothingGlyphDriver
 import com.glyphmetronome.lighttest.LightTest
@@ -22,15 +24,18 @@ class AppContainer(
     private val glyphDispatcher =
         Executors.newSingleThreadExecutor { Thread(it, "glyph") }.asCoroutineDispatcher()
 
+    val metronome = MetronomeController(AudioTrackClickPlayer(), scope) { Log.i(LOG_TAG, it) }
+
     val glyphDriver: GlyphDriver = NothingGlyphDriver(context, scope)
     val lightTest = LightTest(glyphDriver, scope, glyphDispatcher) { Log.d(LOG_TAG, it) }
 
-    /** Stays connected until cancelled, then turns the lights off before disconnecting. */
-    suspend fun keepLightsConnected() {
+    /** Keeps the lights connected until cancelled, then stops the sound and turns the lights off. */
+    suspend fun runWhileVisible() {
         glyphDriver.connect()
         try {
             awaitCancellation()
         } finally {
+            metronome.stop()
             withContext(NonCancellable) {
                 lightTest.stop()
                 glyphDriver.disconnect()

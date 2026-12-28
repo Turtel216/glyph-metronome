@@ -17,10 +17,10 @@ class MetronomeApplication : Application() {
         super.onCreate()
         Log.i(LOG_TAG, "Model ${Build.MODEL}")
 
-        // Follow the whole app and not the activity, so rotation does not drop the lights.
+        // Follow the whole app and not the activity, so rotation does not stop the sound or the lights.
         val app = ProcessLifecycleOwner.get()
         app.lifecycleScope.launch {
-            app.repeatOnLifecycle(Lifecycle.State.STARTED) { container.keepLightsConnected() }
+            app.repeatOnLifecycle(Lifecycle.State.STARTED) { container.runWhileVisible() }
         }
     }
 }

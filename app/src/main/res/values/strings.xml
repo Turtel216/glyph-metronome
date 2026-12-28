@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Glyph Metronome</string>
+  <string name="app_name">Glyph Metronome</string>
+
+    <string name="tempo">%1$d BPM</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+    <string name="underruns">Underruns in the first second: %1$d\nUnderruns after that: %2$d</string>
+    <string name="open_light_test">Light test</string>
+
     <string name="model">Model: %1$s</string>
     <string name="lights">Lights: %1$s</string>
-    <string name="start">Start light test</string>
-    <string name="stop">Stop</string>
+    <string name="start_light_test">Start light test</string>
     <string name="call_times">Light calls: %1$d\nMedian: %2$s\nSlowest 5%% from: %3$s\nSlowest: %4$s</string>
 
     <string name="status_connecting">connecting</string>
