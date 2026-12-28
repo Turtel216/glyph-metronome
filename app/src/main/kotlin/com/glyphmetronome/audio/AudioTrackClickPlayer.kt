@@ -67,6 +67,7 @@ class AudioTrackClickPlayer : ClickPlayer {
         try {
             // Waits for the audio thread to finish, so the track is never released during a write.
             coroutineScope {
+                launch(audioDispatcher) { writeClicks(track, tempo, listener) }
                 launch { track.keepOnTime(clock) }
                 track.underrunTotals()
                     .distinctUntilChanged()
