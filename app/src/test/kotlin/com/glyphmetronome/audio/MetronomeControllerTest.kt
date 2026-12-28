@@ -1,12 +1,16 @@
 package com.glyphmetronome.audio
 
+import com.glyphmetronome.core.BeatClock
 import com.glyphmetronome.core.BeatListener
+import com.glyphmetronome.core.BeatOutput
 import com.glyphmetronome.core.Tempo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +18,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -22,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 class MetronomeControllerTest {
 
     private val player = FakeClickPlayer()
+    private val output = FakeBeatOutput()
 
     @Test
     fun `nothing plays before the start`() = runTest {
@@ -77,7 +85,7 @@ class MetronomeControllerTest {
     }
 
     @Test
-    fun `a failure stops playback and the nex t start works`() = runTest {
+    fun `a failure stops playback and the next start works`() = runTest {
         val controller = controller()
 
         controller.start()
@@ -93,7 +101,87 @@ class MetronomeControllerTest {
         assertEquals(1, player.active)
     }
 
-    private fun TestScope.controller() = MetronomeController(player, backgroundScope, log = {})
+    @Test
+    fun `beats reach the output until the stop`() = runTest {
+        val controller = controller()
+
+        controller.start()
+        runCurrent()
+        (0..3).forEach { player.render(it, frame = 100L * it) }
+        advanceTimeBy(250.milliseconds)
+        controller.stop()
+        advanceTimeBy(1.seconds)
+
+        assertEquals(listOf(0, 1, 2), output.beats)
+        assertFalse(output.isRunning)
+    }
+
+    @Test
+    fun `a failure also stops the output`() = runTest {
+        val controller = controller()
+
+        controller.start()
+        runCurrent()
+        assertTrue(output.isRunning)
+        player.totals.close(IllegalStateException("No audio"))
+        runCurrent()
+
+        assertFalse(output.isRunning)
+    }
+
+    @Test
+    fun `stop and wait returns after everything has ended`() = runTest {
+        val controller = controller()
+        controller.start()
+        runCurrent()
+
+        controller.stopAndWait()
+
+        assertEquals(0, player.active)
+        assertFalse(output.isRunning)
+    }
+
+    @Test
+    fun `stop and wait returns when nothing is playing`() = runTest {
+        controller().stopAndWait()
+
+        assertEquals(0, player.started)
+    }
+
+    @Test
+    fun `a new tempo keeps playing`() = runTest {
+        val controller = controller()
+        controller.start()
+        runCurrent()
+
+        controller.setTempo(Tempo(240))
+        runCurrent()
+
+        assertEquals(Tempo(240), controller.tempo.value)
+        assertEquals(1, player.started)
+    }
+
+    @Test
+    fun `the light offset stays within its limits`() = runTest {
+        val controller = controller()
+
+        assertEquals(
+            listOf(-50, -10, 200).map { it.milliseconds },
+            listOf(-500, -10, 500).map { controller.setLightOffset(it.milliseconds); controller.lightOffset.value },
+        )
+    }
+
+    private fun TestScope.controller() = MetronomeController(
+        player = player,
+        dispatcher = BeatDispatcher(
+            output = output,
+            thread = StandardTestDispatcher(testScheduler),
+            nanoTime = { currentTime * 1_000_000 },
+            log = {},
+        ),
+        scope = backgroundScope,
+        log = {},
+    )
 }
 
 private class FakeClickPlayer : ClickPlayer {
@@ -101,7 +189,16 @@ private class FakeClickPlayer : ClickPlayer {
     var started = 0
     var active = 0
 
-    override fun play(tempo: StateFlow<Tempo>, listener: BeatListener): Flow<Int> = flow {
+    private var listener: BeatListener? = null
+
+    // One frame per millisecond
+    override val sampleRate = 1_000
+
+    fun render(indexInBar: Int, frame: Long) = listener?.onBeatRendered(indexInBar, frame)
+
+    override fun play(tempo: StateFlow<Tempo>, clock: BeatClock, listener: BeatListener): Flow<Int> = flow {
+        clock.update(frame = 0, nanoTime = 0)
+        this@FakeClickPlayer.listener = listener
         started++
         active++
         try {
@@ -109,5 +206,22 @@ private class FakeClickPlayer : ClickPlayer {
         } finally {
             active--
         }
+    }
+}
+
+private class FakeBeatOutput : BeatOutput {
+    val beats = mutableListOf<Int>()
+    var isRunning = false
+
+    override fun onStart() {
+        isRunning = true
+    }
+
+    override fun onBeat(indexInBar: Int) {
+        beats += indexInBar
+    }
+
+    override fun onStop() {
+        isRunning = false
     }
 }

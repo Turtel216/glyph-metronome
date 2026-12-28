@@ -9,7 +9,7 @@ private const val NANOS_PER_SECOND = 1_000_000_000L
  * keep updates off the audio thread.
  */
 class BeatClock(
-    private val sampleRate: Int,
+    val sampleRate: Int,
 ) {
     private data class Timestamp(
         val frame: Long,

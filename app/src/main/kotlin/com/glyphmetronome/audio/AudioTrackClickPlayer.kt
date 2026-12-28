@@ -3,10 +3,13 @@ package com.glyphmetronome.audio
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioRouting
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.Process
 import android.util.Log
 import com.glyphmetronome.LOG_TAG
+import com.glyphmetronome.core.BeatClock
 import com.glyphmetronome.core.BeatListener
 import com.glyphmetronome.core.ClickRenderer
 import com.glyphmetronome.core.Tempo
@@ -15,11 +18,14 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -48,14 +54,20 @@ class AudioTrackClickPlayer : ClickPlayer {
         }, "audio")
     }.asCoroutineDispatcher()
 
-    override fun play(tempo: StateFlow<Tempo>, listener: BeatListener): Flow<Int> = channelFlow {
-        val sampleRate = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC)
-        val smallestBuffer = smallestBufferInFrames(sampleRate)
-        val track = createTrack(sampleRate, smallestBuffer)
+    override val sampleRate: Int
+        get() = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC)
+
+    override fun play(
+        tempo: StateFlow<Tempo>,
+        clock: BeatClock,
+        listener: BeatListener,
+    ): Flow<Int> = channelFlow {
+        val smallestBuffer = smallestBufferInFrames(clock.sampleRate)
+        val track = createTrack(clock.sampleRate, smallestBuffer)
         try {
             // Waits for the audio thread to finish, so the track is never released during a write.
             coroutineScope {
-                launch(audioDispatcher) { writeClicks(track, tempo, listener) }
+                launch { track.keepOnTime(clock) }
                 track.underrunTotals()
                     .distinctUntilChanged()
                     .onEach { total -> if (total > 0) track.growBuffer(by = smallestBuffer) }
@@ -82,6 +94,33 @@ private fun CoroutineScope.writeClicks(track: AudioTrack, tempo: StateFlow<Tempo
     track.pause()
     track.flush()
 }
+
+/** Every audio device has its own delay, so the clock starts over when the sound moves to another one. */
+private suspend fun AudioTrack.keepOnTime(clock: BeatClock) =
+    deviceIds().collectLatest { id ->
+        Log.i(LOG_TAG, "Audio goes to device $id")
+        clock.reset()
+        frameTimes(::timestamp, ::estimateFromPlayhead).collect { clock.update(it.frame, it.nanoTime) }
+    }
+
+/** Starts with the current device, which is null until Android has chosen one. */
+private fun AudioTrack.deviceIds(): Flow<Int?> = callbackFlow {
+    val listener = AudioRouting.OnRoutingChangedListener { trySend(it.routedDevice?.id) }
+    addOnRoutingChangedListener(listener, null)
+    trySend(routedDevice?.id)
+    awaitClose { removeOnRoutingChangedListener(listener) }
+}.distinctUntilChanged()
+
+private fun AudioTrack.timestamp(): FrameTime? =
+    AudioTimestamp().takeIf(::getTimestamp)?.let { FrameTime(it.framePosition, it.nanoTime) }
+
+/** Ignores the delay after the mixer. */
+private fun AudioTrack.estimateFromPlayhead(): FrameTime? {
+    val frame = playbackHeadPosition.toUInt().toLong()
+    return FrameTime(frame, System.nanoTime()).takeIf { frame > 0 }
+        ?.also { Log.d(LOG_TAG, "No audio timestamp, using the playhead at frame $frame") }
+}
+
 
 private fun AudioTrack.underrunTotals(): Flow<Int> = flow {
     while (true) {
