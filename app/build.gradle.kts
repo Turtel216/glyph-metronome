@@ -53,7 +53,7 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(files("libs/glyph-matrix-sdk-${libs.versions.glyphSdk.get()}.aar"))
-
+    implementation(libs.androidx.datastore.preferences)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
