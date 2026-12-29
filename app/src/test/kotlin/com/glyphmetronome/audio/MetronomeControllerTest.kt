@@ -9,11 +9,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -30,6 +32,7 @@ class MetronomeControllerTest {
 
     private val player = FakeClickPlayer()
     private val output = FakeBeatOutput()
+    private val tempo = MutableStateFlow(Tempo(120))
 
     @Test
     fun `nothing plays before the start`() = runTest {
@@ -154,21 +157,11 @@ class MetronomeControllerTest {
         controller.start()
         runCurrent()
 
-        controller.setTempo(Tempo(240))
+        tempo.value = Tempo(240)
         runCurrent()
 
-        assertEquals(Tempo(240), controller.tempo.value)
+        assertTrue(controller.isPlaying.value)
         assertEquals(1, player.started)
-    }
-
-    @Test
-    fun `the light offset stays within its limits`() = runTest {
-        val controller = controller()
-
-        assertEquals(
-            listOf(-50, -10, 200).map { it.milliseconds },
-            listOf(-500, -10, 500).map { controller.setLightOffset(it.milliseconds); controller.lightOffset.value },
-        )
     }
 
     private fun TestScope.controller() = MetronomeController(
@@ -179,6 +172,7 @@ class MetronomeControllerTest {
             nanoTime = { currentTime * 1_000_000 },
             log = {},
         ),
+        settings = PlaybackSettings(tempo, MutableStateFlow(true), MutableStateFlow(Duration.ZERO)),
         scope = backgroundScope,
         log = {},
     )
@@ -196,7 +190,12 @@ private class FakeClickPlayer : ClickPlayer {
 
     fun render(indexInBar: Int, frame: Long) = listener?.onBeatRendered(indexInBar, frame)
 
-    override fun play(tempo: StateFlow<Tempo>, clock: BeatClock, listener: BeatListener): Flow<Int> = flow {
+    override fun play(
+        tempo: StateFlow<Tempo>,
+        hasAccent: StateFlow<Boolean>,
+        clock: BeatClock,
+        listener: BeatListener,
+    ): Flow<Int> = flow {
         clock.update(frame = 0, nanoTime = 0)
         this@FakeClickPlayer.listener = listener
         started++

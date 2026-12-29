@@ -45,6 +45,9 @@ private const val MAX_BUFFERS = 4
 
 private val UNDERRUN_CHECK_INTERVAL = 1.seconds
 
+internal val CLICK_ATTRIBUTES: AudioAttributes =
+    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+
 class AudioTrackClickPlayer : ClickPlayer {
 
     private val audioDispatcher = Executors.newSingleThreadExecutor { work ->
@@ -59,6 +62,7 @@ class AudioTrackClickPlayer : ClickPlayer {
 
     override fun play(
         tempo: StateFlow<Tempo>,
+        hasAccent: StateFlow<Boolean>,
         clock: BeatClock,
         listener: BeatListener,
     ): Flow<Int> = channelFlow {
@@ -67,7 +71,7 @@ class AudioTrackClickPlayer : ClickPlayer {
         try {
             // Waits for the audio thread to finish, so the track is never released during a write.
             coroutineScope {
-                launch(audioDispatcher) { writeClicks(track, tempo, listener) }
+                launch(audioDispatcher) { writeClicks(track, tempo, hasAccent, listener) }
                 launch { track.keepOnTime(clock) }
                 track.underrunTotals()
                     .distinctUntilChanged()
@@ -81,13 +85,20 @@ class AudioTrackClickPlayer : ClickPlayer {
 }
 
 /** Runs on the audio thread. */
-private fun CoroutineScope.writeClicks(track: AudioTrack, tempo: StateFlow<Tempo>, listener: BeatListener) {
+
+private fun CoroutineScope.writeClicks(
+    track: AudioTrack,
+    tempo: StateFlow<Tempo>,
+    hasAccent: StateFlow<Boolean>,
+    listener: BeatListener,
+) {
+
     val renderer = ClickRenderer(track.sampleRate)
     val buffer = FloatArray(track.sampleRate / WRITES_PER_SECOND)
 
     track.play()
     while (isActive) {
-        renderer.render(buffer, tempo.value, hasAccent = true, listener)
+        renderer.render(buffer, tempo.value, hasAccent.value, listener)
         val written = track.write(buffer, 0, buffer.size, AudioTrack.WRITE_BLOCKING)
         check(written == buffer.size) { "Audio write returned $written instead of ${buffer.size}" }
     }
@@ -143,7 +154,7 @@ private fun smallestBufferInFrames(sampleRate: Int): Int {
 
 private fun createTrack(sampleRate: Int, smallestBuffer: Int): AudioTrack =
     AudioTrack.Builder()
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+        .setAudioAttributes(CLICK_ATTRIBUTES)
         .setAudioFormat(
             AudioFormat.Builder()
                 .setSampleRate(sampleRate)

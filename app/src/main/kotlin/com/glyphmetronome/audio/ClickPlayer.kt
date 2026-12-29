@@ -17,5 +17,10 @@ interface ClickPlayer {
      * Plays at the sample rate of the [clock] and keeps the clock up to date. The [listener] is
      * called on the audio thread.
      */
-    fun play(tempo: StateFlow<Tempo>, clock: BeatClock, listener: BeatListener): Flow<Int>
+    fun play(
+        tempo: StateFlow<Tempo>,
+        hasAccent: StateFlow<Boolean>,
+        clock: BeatClock,
+        listener: BeatListener,
+    ): Flow<Int>
 }

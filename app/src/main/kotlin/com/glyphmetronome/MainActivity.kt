@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.glyphmetronome.data.Settings
 import com.glyphmetronome.di.AppContainer
 import com.glyphmetronome.ui.LightTestScreen
 import com.glyphmetronome.ui.MetronomeScreen
@@ -46,22 +47,23 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Metronome(container: AppContainer, onOpenLightTest: () -> Unit) {
     val controller = container.metronome
-    val tempo by controller.tempo.collectAsStateWithLifecycle()
+    val settings by container.settings.settings.collectAsStateWithLifecycle(Settings())
     val isPlaying by controller.isPlaying.collectAsStateWithLifecycle()
     val underruns by controller.underruns.collectAsStateWithLifecycle()
-    val lightOffset by controller.lightOffset.collectAsStateWithLifecycle()
     val glyphStatus by container.glyphDriver.status.collectAsStateWithLifecycle()
 
     MetronomeScreen(
-        tempo = tempo,
+        tempo = settings.tempo,
         isPlaying = isPlaying,
         underruns = underruns,
         glyphStatus = glyphStatus,
-        lightOffset = lightOffset,
+        lightOffset = settings.lightOffset,
         onStart = controller::start,
         onStop = controller::stop,
-        onTempoChange = controller::setTempo,
-        onLightOffsetChange = controller::setLightOffset,
+        onTempoChange = { tempo -> container.settings.update { it.copy(tempo = tempo) } },
+        onLightOffsetChange = { offset ->
+            container.settings.update { it.copy(lightOffset = offset.coerceIn(Settings.LIGHT_OFFSETS)) }
+        },
         onOpenLightTest = onOpenLightTest,
     )
 }

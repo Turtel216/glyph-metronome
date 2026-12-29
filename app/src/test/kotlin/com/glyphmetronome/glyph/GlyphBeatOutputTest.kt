@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -17,6 +18,9 @@ class GlyphBeatOutputTest {
 
     private val off = Call.Write(listOf(0, 0, 0, 0))
     private val driver = FakeGlyphDriver()
+    private val isEnabled = MutableStateFlow(true)
+    private val hasAccent = MutableStateFlow(true)
+
 
     @Test
     fun `each beat lights its own light at full brightness`() = runTest {
@@ -118,8 +122,44 @@ class GlyphBeatOutputTest {
         )
     }
 
+    @Test
+    fun `every flash has the same length without the accent`() = runTest {
+        hasAccent.value = false
+        val output = output()
+
+        output.onStart()
+        assertEquals(
+            List(4) { 120.milliseconds },
+            (0..3).map { beat -> output.onBeat(beat); timeUntilOff() },
+        )
+    }
+
+    @Test
+    fun `lights turned off and on during playback follow at the next beat`() = runTest {
+        val output = output()
+
+        output.onStart()
+        isEnabled.value = false
+        output.onBeat(0)
+        output.onBeat(1)
+        isEnabled.value = true
+        output.onBeat(2)
+
+        assertEquals(
+            listOf(Call.Open, off, Call.Close, Call.Open, Call.Write(listOf(0, 0, 4000, 0))),
+            driver.calls,
+        )
+    }
+
+
     private fun TestScope.output() =
-        GlyphBeatOutput(driver, scope = this, glyphDispatcher = StandardTestDispatcher(testScheduler))
+        GlyphBeatOutput(
+            driver = driver,
+            isEnabled = isEnabled,
+            hasAccent = hasAccent,
+            scope = this,
+            glyphDispatcher = StandardTestDispatcher(testScheduler),
+        )
 
     private fun TestScope.playBar(output: BeatOutput) = (0..3).forEach { beat ->
         output.onBeat(beat)
