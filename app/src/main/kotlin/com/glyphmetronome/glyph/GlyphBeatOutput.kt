@@ -3,6 +3,7 @@ package com.glyphmetronome.glyph
 import com.glyphmetronome.core.BeatOutput
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import kotlin.time.measureTime
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +31,7 @@ class GlyphBeatOutput(
     private val hasAccent: StateFlow<Boolean>,
     private val scope: CoroutineScope,
     private val glyphDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : BeatOutput {
     private var isSessionOpen = false
     private var turnOff: Job? = null
@@ -48,7 +50,7 @@ class GlyphBeatOutput(
     }
 
     private fun flash(indexInBar: Int) {
-        val elapsed = measureTime { driver.write(only(indexInBar)) }
+        val elapsed = timeSource.measureTime { driver.write(only(indexInBar)) }
         turnOff = scope.launch(glyphDispatcher) {
             delay(flashLength(isAccent = hasAccent.value && indexInBar == 0) - elapsed)
             driver.write(allOff())

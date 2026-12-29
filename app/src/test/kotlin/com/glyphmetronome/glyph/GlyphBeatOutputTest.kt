@@ -159,6 +159,8 @@ class GlyphBeatOutputTest {
             hasAccent = hasAccent,
             scope = this,
             glyphDispatcher = StandardTestDispatcher(testScheduler),
+            timeSource = testScheduler.timeSource,
+
         )
 
     private fun TestScope.playBar(output: BeatOutput) = (0..3).forEach { beat ->
