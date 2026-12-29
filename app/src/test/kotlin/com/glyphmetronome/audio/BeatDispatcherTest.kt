@@ -120,13 +120,15 @@ class BeatDispatcherTest {
 
     private fun TestScope.start() = backgroundScope.launch {
         output.now = { currentTime + blockedMillis }
-        BeatDispatcher(
-            output = output,
-            thread = StandardTestDispatcher(testScheduler),
-            nanoTime = { (currentTime + blockedMillis) * NANOS_PER_MILLI },
-            log = {},
-        ).dispatch(beats, clock, offset)
+        dispatcher().dispatch(beats, clock, offset)
     }
+        private fun TestScope.dispatcher() = BeatDispatcher(
+        output = output,
+        thread = StandardTestDispatcher(testScheduler),
+        nanoTime = { (currentTime + blockedMillis) * NANOS_PER_MILLI },
+        log = {},
+    )
+
 }
 
 private class RecordingOutput : BeatOutput {
