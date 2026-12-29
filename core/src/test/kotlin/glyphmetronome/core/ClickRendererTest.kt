@@ -99,6 +99,18 @@ class ClickRendererTest {
         assertTrue(beats.zipWithNext { a, b -> b.frame - a.frame }.all { it in 12_000..96_000 })
     }
 
+    @Test
+    fun `the accent can be turned off and on while playing`() {
+        val recording = Recording(renderer())
+            .play(2.seconds, Tempo(120))
+            .play(2.seconds, Tempo(120), hasAccent = false)
+            .play(2.seconds, Tempo(120))
+
+        assertEquals(listOf(ACCENT, REGULAR, ACCENT), recording.samples.values.chunked(BEATS_PER_BAR) { it.first() })
+        assertEquals(List(3) { listOf(0, 1, 2, 3) }.flatten(), recording.beats.map { it.indexInBar })
+    }
+
+
     private fun renderer(
         sounds: ClickSounds = singleSamples,
         leadIn: Duration = Duration.ZERO,
@@ -118,13 +130,12 @@ private class Recording(
     /** Every sample that is not silent, by its frame. */
     val samples = mutableMapOf<Long, Float>()
 
-    fun play(
-        duration: Duration,
-        tempo: Tempo,
-    ) = apply {
+    fun play(duration: Duration, tempo: Tempo, hasAccent: Boolean = true) = apply {
         val end = position + (duration.toDouble(DurationUnit.SECONDS) * SAMPLE_RATE).toLong()
         while (position < end) {
-            renderer.render(buffer, tempo) { indexInBar, frame -> beats += ScheduledBeat(indexInBar, frame) }
+            renderer.render(buffer, tempo, hasAccent) { indexInBar, frame ->
+                beats += ScheduledBeat(indexInBar, frame)
+            }
             buffer.forEachIndexed { index, sample -> if (sample != 0f) samples[position + index] = sample }
             position += buffer.size
         }

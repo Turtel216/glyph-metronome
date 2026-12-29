@@ -87,7 +87,7 @@ private fun CoroutineScope.writeClicks(track: AudioTrack, tempo: StateFlow<Tempo
 
     track.play()
     while (isActive) {
-        renderer.render(buffer, tempo.value, listener)
+        renderer.render(buffer, tempo.value, hasAccent = true, listener)
         val written = track.write(buffer, 0, buffer.size, AudioTrack.WRITE_BLOCKING)
         check(written == buffer.size) { "Audio write returned $written instead of ${buffer.size}" }
     }

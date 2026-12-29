@@ -14,8 +14,9 @@ class ClickSounds(
     private val accent: FloatArray,
     private val regular: FloatArray,
 ) {
-    /** The first beat of the bar gets the accent. */
-    fun forBeat(indexInBar: Int): FloatArray = if (indexInBar == 0) accent else regular
+    /** The first beat of the bar gets the accent, unless accents are turned off. */
+    fun forBeat(indexInBar: Int, hasAccent: Boolean): FloatArray =
+        if (hasAccent && indexInBar == 0) accent else regular
 
     companion object {
         fun generate(sampleRate: Int) =

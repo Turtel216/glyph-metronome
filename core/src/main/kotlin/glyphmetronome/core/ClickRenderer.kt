@@ -22,15 +22,12 @@ class ClickRenderer(
     private var click = FloatArray(0)
     private var clickPosition = 0
 
-    /** Fills the whole buffer. A new tempo sets the length of every beat that starts from now on. */
-    fun render(
-        buffer: FloatArray,
-        tempo: Tempo,
-        listener: BeatListener,
-    ) {
+    /** Fills the whole buffer. A new tempo or accent applies to every beat that starts from now on. */
+    fun render(buffer: FloatArray, tempo: Tempo, hasAccent: Boolean, listener: BeatListener) {
         var filled = 0
         while (filled < buffer.size) {
-            if (position == nextBeat.roundToLong()) startBeat(tempo, listener)
+            if (position == nextBeat.roundToLong()) startBeat(tempo, hasAccent, listener)
+
 
             val untilNextBeat = nextBeat.roundToLong() - position
             val count = minOf(untilNextBeat, (buffer.size - filled).toLong()).toInt()
@@ -40,12 +37,9 @@ class ClickRenderer(
         }
     }
 
-    private fun startBeat(
-        tempo: Tempo,
-        listener: BeatListener,
-    ) {
+    private fun startBeat(tempo: Tempo, hasAccent: Boolean, listener: BeatListener) {
         listener.onBeatRendered(nextIndex, position)
-        click = sounds.forBeat(nextIndex)
+        click = sounds.forBeat(nextIndex, hasAccent)
         clickPosition = 0
         nextIndex = (nextIndex + 1) % BEATS_PER_BAR
         nextBeat += tempo.framesPerBeat(sampleRate)
