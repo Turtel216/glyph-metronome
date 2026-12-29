@@ -5,10 +5,20 @@
     <string name="tempo">%1$d BPM</string>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
-    <string name="underruns">Underruns in the first second: %1$d\nUnderruns after that: %2$d</string>
+    <string name="tempo_label">Tempo</string>
+    <string name="minus_one">−1</string>
+    <string name="plus_one">+1</string>
+    <string name="slower">One BPM slower</string>
+    <string name="faster">One BPM faster</string>
+    <string name="tap_tempo">Tap tempo</string>
+
+    <string name="settings">Settings</string>
+    <string name="use_lights">Flash the lights</string>
+    <string name="accent">Accent on beat 1</string>
     <string name="light_offset">Light offset: %1$d ms</string>
-    <string name="lights_earlier">Earlier</string>
-    <string name="lights_later">Later</string>
+    <string name="light_offset_label">Light offset</string>
+    <string name="light_offset_help">Raise this if the lights come before the click, and lower it if they come after.</string>
+    <string name="milliseconds">%1$d ms</string>
 
     <string name="open_light_test">Light test</string>
 
