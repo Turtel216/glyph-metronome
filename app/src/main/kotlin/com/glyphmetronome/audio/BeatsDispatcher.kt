@@ -10,7 +10,9 @@ import kotlin.time.Duration.Companion.nanoseconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 
@@ -26,6 +28,11 @@ class BeatDispatcher(
     private val nanoTime: () -> Long = System::nanoTime,
     private val log: (String) -> Unit,
 ) {
+    private val _currentBeat = MutableStateFlow<Int?>(null)
+
+    /** The beat that was shown last, or null when nothing is playing. */
+    val currentBeat: StateFlow<Int?> = _currentBeat.asStateFlow()
+
     /**
      * Runs until cancelled and returns once the output has stopped.
      *
@@ -38,12 +45,14 @@ class BeatDispatcher(
                 beats.asFlow().collect { beat ->
                     val lateness = waitFor { clock.nanoTimeOf(beat.frame)?.let { it.nanoseconds + offset.value } }
                     if (lateness <= MAX_LATENESS) {
+                        _currentBeat.value = beat.indexInBar
                         output.onBeat(beat.indexInBar)
                     } else {
                         log("Skipped beat ${beat.indexInBar + 1}, it was $lateness late")
                     }
                 }
             } finally {
+                _currentBeat.value = null
                 output.onStop()
             }
         }

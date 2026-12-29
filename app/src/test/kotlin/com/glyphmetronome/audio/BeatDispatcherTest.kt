@@ -5,6 +5,7 @@ import com.glyphmetronome.core.BeatOutput
 import com.glyphmetronome.core.BeatQueue
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -97,6 +98,25 @@ class BeatDispatcherTest {
         assertEquals(1, output.stops)
         assertTrue(output.shown.isEmpty())
     }
+
+    @Test
+    fun `the current beat changes when it is heard and clears at the end`() = runTest {
+        clock.update(frame = 0, nanoTime = 0)
+        val dispatcher = dispatcher()
+        val job = backgroundScope.launch { dispatcher.dispatch(beats, clock, offset) }
+        listOf(100L, 600L).forEachIndexed(beats::onBeatRendered)
+
+        advanceTimeBy(50.milliseconds)
+        assertNull(dispatcher.currentBeat.value)
+        advanceTimeBy(500.milliseconds)
+        assertEquals(0, dispatcher.currentBeat.value)
+        advanceTimeBy(500.milliseconds)
+        assertEquals(1, dispatcher.currentBeat.value)
+
+        job.cancelAndJoin()
+        assertNull(dispatcher.currentBeat.value)
+    }
+
 
     private fun TestScope.start() = backgroundScope.launch {
         output.now = { currentTime + blockedMillis }
