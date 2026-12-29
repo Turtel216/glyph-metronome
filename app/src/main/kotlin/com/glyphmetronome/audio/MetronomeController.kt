@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 class MetronomeController(
     private val player: ClickPlayer,
     private val dispatcher: BeatDispatcher,
+    private val audioAccess: AudioAccess,
     private val settings: PlaybackSettings,
     scope: CoroutineScope,
     private val log: (String) -> Unit,
@@ -63,7 +64,7 @@ class MetronomeController(
     }
 
     private fun playback(): Flow<Underruns?> =
-        clicksWithBeats()
+        clicksWhileAllowed()
             .toUnderruns()
             .onEach { log("$it") }
             .onStart<Underruns?> {
@@ -79,6 +80,19 @@ class MetronomeController(
                 log("Playback failed: $error")
                 stop()
             }
+
+    /** Playback does not resume by itself, so losing the sound counts as a stop. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun clicksWhileAllowed(): Flow<Int> =
+        audioAccess.hold().flatMapLatest { isAllowed ->
+            if (isAllowed) {
+                clicksWithBeats()
+            } else {
+                log("The sound is needed elsewhere")
+                stop()
+                emptyFlow()
+            }
+        }
 
     private fun clicksWithBeats(): Flow<Int> = channelFlow {
         val clock = BeatClock(player.sampleRate)

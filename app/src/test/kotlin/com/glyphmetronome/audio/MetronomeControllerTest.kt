@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -32,6 +34,7 @@ class MetronomeControllerTest {
 
     private val player = FakeClickPlayer()
     private val output = FakeBeatOutput()
+    private val access = FakeAudioAccess()
     private val tempo = MutableStateFlow(Tempo(120))
 
     @Test
@@ -164,6 +167,51 @@ class MetronomeControllerTest {
         assertEquals(1, player.started)
     }
 
+    @Test
+    fun `losing the sound stops playback for good`() = runTest {
+        val controller = controller()
+        controller.start()
+        runCurrent()
+
+        access.isAllowed.value = false
+        runCurrent()
+        assertFalse(controller.isPlaying.value)
+        assertEquals(0, player.active)
+        assertFalse(output.isRunning)
+
+        access.isAllowed.value = true
+        runCurrent()
+        assertFalse(controller.isPlaying.value)
+        assertEquals(1, player.started)
+    }
+
+    @Test
+    fun `nothing plays when the sound is not available`() = runTest {
+        access.isAllowed.value = false
+        val controller = controller()
+
+        controller.start()
+        runCurrent()
+
+        assertFalse(controller.isPlaying.value)
+        assertEquals(0, player.started)
+    }
+
+    @Test
+    fun `the sound is held only during playback`() = runTest {
+        val controller = controller()
+        runCurrent()
+        assertEquals(0, access.holders)
+
+        controller.start()
+        runCurrent()
+        assertEquals(1, access.holders)
+
+        controller.stop()
+        runCurrent()
+        assertEquals(0, access.holders)
+    }
+
     private fun TestScope.controller() = MetronomeController(
         player = player,
         dispatcher = BeatDispatcher(
@@ -172,6 +220,7 @@ class MetronomeControllerTest {
             nanoTime = { currentTime * 1_000_000 },
             log = {},
         ),
+        audioAccess = access,
         settings = PlaybackSettings(tempo, MutableStateFlow(true), MutableStateFlow(Duration.ZERO)),
         scope = backgroundScope,
         log = {},
@@ -206,6 +255,13 @@ private class FakeClickPlayer : ClickPlayer {
             active--
         }
     }
+}
+
+private class FakeAudioAccess : AudioAccess {
+    val isAllowed = MutableStateFlow(true)
+    var holders = 0
+
+    override fun hold(): Flow<Boolean> = isAllowed.onStart { holders++ }.onCompletion { holders-- }
 }
 
 private class FakeBeatOutput : BeatOutput {

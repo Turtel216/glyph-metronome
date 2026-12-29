@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.Log
 import com.glyphmetronome.LOG_TAG
+import com.glyphmetronome.audio.AndroidAudioAccess
 import com.glyphmetronome.audio.AudioTrackClickPlayer
 import com.glyphmetronome.audio.BeatDispatcher
 import com.glyphmetronome.audio.MetronomeController
@@ -61,6 +62,7 @@ class AppContainer(
             thread = glyphDispatcher,
             log = { Log.w(LOG_TAG, it) },
         ),
+        audioAccess = AndroidAudioAccess(context),
         settings = PlaybackSettings(
             tempo = setting { it.tempo },
             hasAccent = hasAccent,
