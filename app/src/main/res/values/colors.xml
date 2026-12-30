@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Shown while the app starts -->
-    <color name="window_background">#F2F2F2</color>
+  <color name="window_background">#F2F2F2</color>
+  <color name="launcher_background">#161616</color>
 </resources>
