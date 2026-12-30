@@ -1,54 +1,36 @@
 package com.glyphmetronome.ui
 
-import android.os.SystemClock
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.glyphmetronome.R
-import com.glyphmetronome.core.BEATS_PER_BAR
 import com.glyphmetronome.core.Tempo
-import kotlin.math.roundToInt
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
-private val TEMPO_RANGE = Tempo.RANGE.run { first.toFloat()..last.toFloat() }
+private val MIN_TALL_HEIGHT = 576.dp
+private val MIN_WIDE_HEIGHT = 320.dp
 
 @Composable
 fun MetronomeScreen(
@@ -61,106 +43,103 @@ fun MetronomeScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier.fillMaxSize()) {
+    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         if (state == null) return@Surface
 
-        Column(
+        AdaptiveLayout(
             modifier = Modifier
                 .then(if (state.isPlaying) Modifier.keepScreenOn() else Modifier)
+                .safeDrawingPadding(),
+            panel = { TempoPanel(state.bpm, currentBeat, onOpenSettings, it) },
+            controls = { Controls(state, onTogglePlayback, onTempoChange, onTempoStep, onTap, it) },
+        )
+    }
+}
 
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+/**
+ * Puts the controls below the panel, or next to it when the window is wider than tall.
+ */
+@Composable
+private fun AdaptiveLayout(
+    panel: @Composable (Modifier) -> Unit,
+    controls: @Composable (Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+) = BoxWithConstraints(modifier) {
+    val scroll = Modifier.verticalScroll(rememberScrollState())
+
+    if (maxWidth > maxHeight) {
+        Row(
+            modifier = scroll.height(maxOf(maxHeight, MIN_WIDE_HEIGHT)).padding(Spacing.medium),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.large),
+            verticalAlignment = Alignment.Bottom,
         ) {
-            TextButton(onClick = onOpenSettings, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.settings))
-            }
-            BeatDots(currentBeat)
-            Text(stringResource(R.string.tempo, state.bpm), style = MaterialTheme.typography.displayLarge)
-            TempoSlider(state.bpm, onTempoChange)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                StepButton(stringResource(R.string.minus_one), stringResource(R.string.slower)) { onTempoStep(-1) }
-                StepButton(stringResource(R.string.plus_one), stringResource(R.string.faster)) { onTempoStep(1) }
-            }
-            TapButton(onTap)
-            Button(onClick = onTogglePlayback, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)) {
-                Text(stringResource(if (state.isPlaying) R.string.stop else R.string.start))
-            }
+            panel(Modifier.weight(1f).fillMaxHeight())
+            controls(Modifier.weight(1f))
         }
-    }
-}
-
-/** One dot per light. Reads the beat only while drawing. */
-@Composable
-private fun BeatDots(currentBeat: () -> Int?) {
-    val lit = MaterialTheme.colorScheme.primary
-    val unlit = MaterialTheme.colorScheme.surfaceVariant
-
-    Canvas(Modifier.size(width = 32.dp, height = 176.dp)) {
-        val beat = currentBeat()
-        val rowHeight = size.height / BEATS_PER_BAR
-        repeat(BEATS_PER_BAR) { index ->
-            drawCircle(
-                color = if (index == beat) lit else unlit,
-                radius = size.width / 2,
-                center = Offset(center.x, rowHeight * (index + 0.5f)),
-            )
+    } else {
+        Column(
+            modifier = scroll.height(maxOf(maxHeight, MIN_TALL_HEIGHT)).padding(Spacing.medium),
+            verticalArrangement = Arrangement.spacedBy(Spacing.large),
+        ) {
+            panel(Modifier.weight(1f).fillMaxWidth())
+            controls(Modifier.fillMaxWidth())
         }
     }
 }
 
 @Composable
-private fun TempoSlider(bpm: Int, onTempoChange: (Int) -> Unit) {
-    val label = stringResource(R.string.tempo_label)
-    val value = stringResource(R.string.tempo, bpm)
-
-    Slider(
-        value = bpm.toFloat(),
-        onValueChange = { onTempoChange(it.roundToInt()) },
-        valueRange = TEMPO_RANGE,
-        modifier = Modifier.semantics {
-            contentDescription = label
-            stateDescription = value
-        },
+private fun Controls(
+    state: MetronomeUiState,
+    onTogglePlayback: () -> Unit,
+    onTempoChange: (Int) -> Unit,
+    onTempoStep: (Int) -> Unit,
+    onTap: (Duration) -> Unit,
+    modifier: Modifier = Modifier,
+) = Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.medium)) {
+    RulerSlider(
+        value = state.bpm,
+        range = Tempo.RANGE,
+        longTickEvery = 30,
+        label = stringResource(R.string.tempo_label),
+        valueLabel = stringResource(R.string.tempo, state.bpm),
+        onValueChange = onTempoChange,
     )
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
+        StepButton(stringResource(R.string.minus_one), stringResource(R.string.slower), Modifier.weight(1f)) {
+            onTempoStep(-1)
+        }
+        TapButton(onTap, Modifier.weight(2f))
+        StepButton(stringResource(R.string.plus_one), stringResource(R.string.faster), Modifier.weight(1f)) {
+            onTempoStep(1)
+        }
+    }
+    PlaybackButton(state.isPlaying, onTogglePlayback)
 }
 
 @Composable
-private fun StepButton(text: String, description: String, onClick: () -> Unit) =
-    OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = 56.dp)) {
-        Text(text, Modifier.semantics { contentDescription = description })
+private fun StepButton(text: String, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    DeviceButton(onClick, modifier) {
+        Text(
+            text = text,
+            modifier = Modifier.semantics { contentDescription = description },
+            style = MaterialTheme.typography.titleLarge,
+        )
     }
 
-/** Counts a tap when the finger lands, because the time until it lifts differs from tap to tap. */
 @Composable
-private fun TapButton(onTap: (Duration) -> Unit) {
-    val label = stringResource(R.string.tap_tempo)
-    val currentOnTap by rememberUpdatedState(onTap)
-
-
-    FilledTonalButton(
-        onClick = {},
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            // Screen readers click without touching the button, so they need their own way in.
-            .clearAndSetSemantics {
-                role = Role.Button
-                contentDescription = label
-                onClick {
-                    currentOnTap(SystemClock.uptimeMillis().milliseconds)
-                    true
-                }
-            }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    currentOnTap(down.uptimeMillis.milliseconds)
-                }
-            },
-    ) {
-        Text(label)
-    }
+private fun PlaybackButton(isPlaying: Boolean, onToggle: () -> Unit) = DeviceButton(
+    onClick = onToggle,
+    modifier = Modifier.fillMaxWidth(),
+    height = ControlHeight.mainButton,
+    color = MaterialTheme.colorScheme.run { if (isPlaying) primary else tertiary },
+) {
+    Icon(
+        painter = painterResource(if (isPlaying) R.drawable.ic_stop else R.drawable.ic_play),
+        contentDescription = null,
+        modifier = Modifier.padding(end = Spacing.small),
+    )
+    Text(
+        text = stringResource(if (isPlaying) R.string.stop else R.string.start),
+        style = MaterialTheme.typography.titleLarge,
+    )
 }
