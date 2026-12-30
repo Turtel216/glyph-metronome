@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
@@ -40,6 +41,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var showLightTest by rememberSaveable { mutableStateOf(false) }
+            val savedScreens = rememberSaveableStateHolder()
+
 
             MetronomeTheme {
                 if (showLightTest) {
@@ -50,7 +53,10 @@ class MainActivity : ComponentActivity() {
                     }
                     LightTest(container)
                 } else {
-                    Metronome(viewModel, onOpenLightTest = { showLightTest = true })
+                    // Coming back from the light test shows the settings again, just as they were left.
+                    savedScreens.SaveableStateProvider("metronome") {
+                        Metronome(viewModel, onOpenLightTest = { showLightTest = true })
+                    }
                 }
             }
         }
