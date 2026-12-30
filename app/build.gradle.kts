@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -50,9 +53,45 @@ android {
     }
 }
 
+/** Downloads the Glyph SDK.*/
+abstract class DownloadGlyphSdk : DefaultTask() {
+    @get:Input
+    abstract val url: Property<String>
+
+    @get:Input
+    abstract val sha256: Property<String>
+
+    @get:OutputFile
+    abstract val file: RegularFileProperty
+
+    @TaskAction
+    fun download() {
+        val target = file.get().asFile
+        // A copy that was put there by hand is fine too, as long as it is the same file.
+        if (target.exists() && target.readBytes().sha256() == sha256.get()) return
+
+        val bytes = URI(url.get()).toURL().openStream().use { it.readBytes() }
+        val actual = bytes.sha256()
+        check(actual == sha256.get()) { "The Glyph SDK has checksum $actual instead of ${sha256.get()}" }
+        target.writeBytes(bytes)
+    }
+
+    private fun ByteArray.sha256(): String =
+        MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
+}
+
+val downloadGlyphSdk = tasks.register<DownloadGlyphSdk>("downloadGlyphSdk") {
+    val name = "glyph-matrix-sdk-${libs.versions.glyphSdk.get()}.aar"
+    // A fixed commit, so the file cannot change. Update it and the checksum together with the version.
+    val commit = "8ee807a9312a640b0d43051450924e3446bc1d78"
+    url = "https://raw.githubusercontent.com/Nothing-Developer-Programme/Glyph-Developer-Kit/$commit/sdk/$name"
+    sha256 = "329393019db5f0f987c6245855d13fa273d06756c68829ca0f6ae686ba336da1"
+    file = layout.projectDirectory.file("libs/$name")
+}
+
 dependencies {
     implementation(project(":core"))
-    implementation(files("libs/glyph-matrix-sdk-${libs.versions.glyphSdk.get()}.aar"))
+    implementation(files(downloadGlyphSdk.flatMap { it.file }))
     implementation(libs.androidx.datastore.preferences)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material3)

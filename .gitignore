@@ -13,3 +13,5 @@ captures/
 *.keystore
 !/keystore/debug.keystore
 
+# Downloaded by the build
+/app/libs/

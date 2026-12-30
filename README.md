@@ -80,7 +80,7 @@ The first plan was to mark beat 1 with a brighter flash. On the phone, the diffe
 
 About 100 tests run on the JVM without a phone or an emulator. The audio player, the lights and the settings store are behind interfaces with hand-written fakes, and the clocks are injected, so timing can be tested without waiting in real time.
 
-Sound, lights and the handling of calls, headphones, rotation and screen lock were checked by hand on a Phone (4b). The exact delay between click and flash has not been measured yet, and is first on the roadmap.
+Sound, lights and the handling of calls, headphones, rotation and screen lock were checked by hand on a Phone (4b). The exact delay between click and flash has not been measured yet.
 
 ## Built with
 
@@ -92,7 +92,7 @@ You need:
 
 - JDK 17 or later
 - The Android SDK, with platform 37.2 and build-tools 36.0.0
-- The [Glyph SDK](https://github.com/Nothing-Developer-Programme/Glyph-Developer-Kit) at `app/libs/glyph-matrix-sdk-2.0.aar`
+- An internet connection for the first build, which also downloads the [Glyph SDK](https://github.com/Nothing-Developer-Programme/Glyph-Developer-Kit)
 - A phone with Android 16 or later. The lights need a Nothing Phone (4b)
 
 ```sh
