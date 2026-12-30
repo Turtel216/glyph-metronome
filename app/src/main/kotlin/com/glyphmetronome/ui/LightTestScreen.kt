@@ -4,23 +4,21 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.glyphmetronome.R
-import com.glyphmetronome.glyph.GlyphStatus
 import com.glyphmetronome.glyph.CallTimes
+import com.glyphmetronome.glyph.GlyphStatus
 import com.glyphmetronome.lighttest.LightPhase
 import com.glyphmetronome.lighttest.LightTestState
 import kotlin.time.Duration
@@ -36,20 +34,26 @@ fun LightTestScreen(
 ) {
     val isRunning = state.phase != null
 
-    Surface(modifier.fillMaxSize()) {
+    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
                 .then(if (isRunning) Modifier.keepScreenOn() else Modifier)
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(Spacing.large),
+            verticalArrangement = Arrangement.spacedBy(Spacing.medium),
         ) {
             Text(stringResource(R.string.model, model))
             Text(stringResource(R.string.lights, stringResource(status.label)))
-            Button(onClick = onToggle, enabled = isRunning || status == GlyphStatus.Ready) {
-                Text(stringResource(if (isRunning) R.string.stop else R.string.start_light_test))
+            DeviceButton(
+                onClick = onToggle,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = isRunning || status == GlyphStatus.Ready,
+            ) {
+                Text(
+                    text = stringResource(if (isRunning) R.string.stop else R.string.start_light_test),
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
             state.phase?.let { phase ->
                 Text(stringResource(phase.label), style = MaterialTheme.typography.headlineSmall)
@@ -81,3 +85,4 @@ private val LightPhase.label: Int
         LightPhase.Ramp -> R.string.phase_ramp
         LightPhase.Fast -> R.string.phase_fast
     }
+
