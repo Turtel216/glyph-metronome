@@ -1,5 +1,7 @@
 # Glyph Metronome
 
+[![CI](https://github.com/Turtel216/glyph-metronome/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Turtel216/glyph-metronome/actions/workflows/ci.yml)
+
 An Android metronome for the Nothing Phone (4b) that shows the beat on the lights on the back of the phone. Each beat of the bar lights one segment of the Glyph Bar, from top to bottom, in time with the click.
 
 <p align="center">
