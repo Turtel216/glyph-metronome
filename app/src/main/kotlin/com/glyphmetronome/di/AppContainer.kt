@@ -3,6 +3,7 @@ package com.glyphmetronome.di
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.Log
+import android.os.Process
 import com.glyphmetronome.LOG_TAG
 import com.glyphmetronome.audio.AndroidAudioAccess
 import com.glyphmetronome.audio.AudioTrackClickPlayer
@@ -38,7 +39,12 @@ class AppContainer(
 
     // A scheduled executor waits on its own thread, so the lights do not depend on another one.
     private val glyphDispatcher =
-        Executors.newSingleThreadScheduledExecutor { Thread(it, "glyph") }.asCoroutineDispatcher()
+        Executors.newSingleThreadScheduledExecutor { work ->
+            Thread({
+                Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
+                work.run()
+            }, "glyph")
+        }.asCoroutineDispatcher()
 
 
     val glyphDriver: GlyphDriver = NothingGlyphDriver(context, scope)
