@@ -46,7 +46,8 @@ private const val MAX_BUFFERS = 4
 private val UNDERRUN_CHECK_INTERVAL = 1.seconds
 
 internal val CLICK_ATTRIBUTES: AudioAttributes =
-    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
 class AudioTrackClickPlayer : ClickPlayer {
 
