@@ -9,6 +9,7 @@ import com.glyphmetronome.core.Tempo
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -156,9 +158,29 @@ class StoredSettingsRepositoryTest {
         assertEquals(Settings(tempo = Tempo(120)), repository().settings.first())
     }
 
+    @Test
+    fun `a short read failure does not hide the saved settings`() = runTest {
+        store.preferences.value = preferencesOf(intPreferencesKey("tempo_bpm") to 87)
+        store.failure = IOException("No storage")
+        val repository = StoredSettingsRepository(store, backgroundScope, log = {})
+        runCurrent()
+
+        store.failure = null
+
+        assertEquals(Settings(tempo = Tempo(87)), repository.settings.first())
+    }
+
+    @Test
+    fun `a lasting read failure ends with the defaults in less than a second`() = runTest {
+        store.failure = IOException("No storage")
+
+        assertEquals(Settings(), repository().settings.first())
+        assertTrue(currentTime < 1_000, "Took $currentTime ms")
+    }
+
     /** A repository that has read its settings. */
-    private fun TestScope.repository() =
-        StoredSettingsRepository(store, backgroundScope, log = {}).also { runCurrent() }
+    private suspend fun TestScope.repository() =
+        StoredSettingsRepository(store, backgroundScope, log = {}).also { it.settings.first() }
 }
 
 /** Keeps the preferences in memory. */

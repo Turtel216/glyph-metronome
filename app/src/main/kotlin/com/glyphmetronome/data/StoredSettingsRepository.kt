@@ -23,11 +23,16 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val SAVE_DELAY = 500.milliseconds
+
+// The screen stays empty while it retries. So keep it small
+private const val READ_RETRIES = 3L
+private val READ_RETRY_DELAY = 100.milliseconds
 
 private val TEMPO = intPreferencesKey("tempo_bpm")
 private val ACCENT = booleanPreferencesKey("accent")
@@ -69,6 +74,7 @@ class StoredSettingsRepository(
 
     private suspend fun read(): Settings =
         store.data
+            .retry(READ_RETRIES) { error -> (error is IOException).also { if (it) delay(READ_RETRY_DELAY) } }
             .catch { error ->
                 if (error !is IOException) throw error
                 log("Reading the settings failed: $error")
