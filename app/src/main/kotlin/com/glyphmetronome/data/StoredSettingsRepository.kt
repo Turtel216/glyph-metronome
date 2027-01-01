@@ -14,6 +14,7 @@ import com.glyphmetronome.core.Tempo
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val SAVE_DELAY = 500.milliseconds
 
@@ -38,7 +40,7 @@ val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
-/** Keeps the settings in memory and saves them once they stop changing.*/
+/** Keeps the settings in memory and saves what changed once they stop changing.*/
 class StoredSettingsRepository(
     private val store: DataStore<Preferences>,
     scope: CoroutineScope,
@@ -52,10 +54,13 @@ class StoredSettingsRepository(
 
     init {
         scope.launch {
-            current.value = read()
-            settings.collectLatest {
+            // After a failed read these are the defaults, so only what the user changes is saved.
+            var saved = read()
+            current.value = saved
+            settings.collectLatest { latest ->
                 delay(SAVE_DELAY)
-                save(it)
+                // A newer change waits for the write to end.
+                withContext(NonCancellable) { saved = save(saved, latest) }
             }
         }
     }
@@ -72,11 +77,15 @@ class StoredSettingsRepository(
             .map { it.toSettings() }
             .first()
 
-    private suspend fun save(settings: Settings) {
-        try {
-            store.edit { it.write(settings) }
+    /** Returns the settings that are saved afterwards, which are the old ones when saving fails. */
+    private suspend fun save(old: Settings, new: Settings): Settings {
+        if (new == old) return old
+        return try {
+            store.edit { it.writeChanges(old, new) }
+            new
         } catch (error: IOException) {
             log("Saving the settings failed: $error")
+            old
         }
     }
 }
@@ -92,9 +101,13 @@ private fun Preferences.toSettings(): Settings {
     )
 }
 
-private fun MutablePreferences.write(settings: Settings) {
-    this[TEMPO] = settings.tempo.bpm
-    this[ACCENT] = settings.hasAccent
-    this[LIGHTS] = settings.hasLights
-    this[LIGHT_OFFSET] = settings.lightOffset.inWholeMilliseconds.toInt()
+/** Leaves every value alone that is the same in both settings. */
+private fun MutablePreferences.writeChanges(old: Settings, new: Settings) {
+    fun <T> writeChange(key: Preferences.Key<T>, value: (Settings) -> T) {
+        if (value(new) != value(old)) this[key] = value(new)
+    }
+    writeChange(TEMPO) { it.tempo.bpm }
+    writeChange(ACCENT) { it.hasAccent }
+    writeChange(LIGHTS) { it.hasLights }
+    writeChange(LIGHT_OFFSET) { it.lightOffset.inWholeMilliseconds.toInt() }
 }

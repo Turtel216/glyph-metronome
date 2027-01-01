@@ -9,9 +9,11 @@ import com.glyphmetronome.core.Tempo
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -91,6 +93,69 @@ class StoredSettingsRepositoryTest {
         assertEquals(Settings(tempo = Tempo(61)), repository.settings.first())
     }
 
+    @Test
+    fun `nothing is saved while nothing changes`() = runTest {
+        repository()
+        advanceTimeBy(1.seconds)
+
+        assertEquals(0, store.writes)
+    }
+
+    @Test
+    fun `a failed read leaves the saved settings alone`() = runTest {
+        store.preferences.value = preferencesOf(intPreferencesKey("tempo_bpm") to 87)
+        store.failure = IOException("No storage")
+        repository()
+
+        store.failure = null
+        advanceTimeBy(1.seconds)
+
+        assertEquals(Settings(tempo = Tempo(87)), repository().settings.first())
+    }
+
+    @Test
+    fun `a change after a failed read keeps the other saved settings`() = runTest {
+        store.preferences.value = preferencesOf(intPreferencesKey("tempo_bpm") to 87)
+        store.failure = IOException("No storage")
+        val repository = repository()
+
+        store.failure = null
+        repository.update { it.copy(hasLights = false) }
+        advanceTimeBy(1.seconds)
+
+        assertEquals(Settings(tempo = Tempo(87), hasLights = false), repository().settings.first())
+    }
+
+    @Test
+    fun `a change that could not be saved is saved with the next one`() = runTest {
+        val repository = repository()
+
+        store.failure = IOException("No storage")
+        repository.update { it.copy(tempo = Tempo(87)) }
+        advanceTimeBy(1.seconds)
+
+        store.failure = null
+        repository.update { it.copy(hasLights = false) }
+        advanceTimeBy(1.seconds)
+
+        assertEquals(Settings(tempo = Tempo(87), hasLights = false), repository().settings.first())
+    }
+
+    @Test
+    fun `a change that is undone during its write is undone in the store too`() = runTest {
+        store.writeTime = 100.milliseconds
+        val repository = repository()
+
+        repository.update { it.copy(tempo = Tempo(87)) }
+        advanceTimeBy(550.milliseconds)
+        assertEquals(1, store.writes)
+
+        repository.update { it.copy(tempo = Tempo(120)) }
+        advanceTimeBy(1.seconds)
+
+        assertEquals(Settings(tempo = Tempo(120)), repository().settings.first())
+    }
+
     /** A repository that has read its settings. */
     private fun TestScope.repository() =
         StoredSettingsRepository(store, backgroundScope, log = {}).also { runCurrent() }
@@ -102,11 +167,17 @@ private class FakeStore : DataStore<Preferences> {
     var failure: IOException? = null
     var writes = 0
 
+    // How long the caller waits after the new values are in place.
+    var writeTime = Duration.ZERO
+
     override val data: Flow<Preferences> = preferences.onStart { failure?.let { throw it } }
 
     override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
         failure?.let { throw it }
         writes++
-        return transform(preferences.value).also { preferences.value = it }
+        return transform(preferences.value).also {
+            preferences.value = it
+            delay(writeTime)
+        }
     }
 }
